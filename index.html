@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>ESP32 Alarm Dashboard</title>
+
+<style>
+body{
+  font-family:Arial;
+  background:#0f172a;
+  color:white;
+  text-align:center;
+}
+
+.card{
+  background:#1e293b;
+  padding:20px;
+  margin:20px;
+  border-radius:15px;
+}
+
+button{
+  padding:10px 20px;
+  margin:5px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+.on{background:green;color:white;}
+.off{background:red;color:white;}
+.save{background:blue;color:white;}
+</style>
+</head>
+
+<body>
+
+<h1>🏠 ESP32 Alarm Dashboard</h1>
+
+<div class="card">
+  <h3>Status</h3>
+  <p id="status">Loading...</p>
+</div>
+
+<div class="card">
+  <h3>Control</h3>
+  <button class="on" onclick="on()">ON</button>
+  <button class="off" onclick="off()">OFF</button>
+</div>
+
+<div class="card">
+  <h3>Add Time</h3>
+
+  <input type="time" id="time"><br><br>
+
+  <select id="action">
+    <option value="on">ON</option>
+    <option value="off">OFF</option>
+  </select>
+
+  <button class="save" onclick="add()">Add</button>
+
+  <div id="list"></div>
+</div>
+
+<script>
+
+// 🔥 بدّل هذا الرابط ديالك
+const API = "https://server-production-e651.up.railway.app";
+
+let times = [];
+
+// 📡 load status
+function load(){
+ fetch(API+"/status")
+ .then(r=>{
+   if(!r.ok) throw new Error("Server error");
+   return r.json();
+ })
+ .then(d=>{
+  document.getElementById("status").innerText =
+   d.state ? "ON" : "OFF";
+
+  times = d.times || [];
+  render();
+ })
+ .catch(err=>{
+  console.log("LOAD ERROR:", err);
+  document.getElementById("status").innerText = "Error";
+ });
+}
+
+// 🖥️ render list
+function render(){
+ let html="";
+ times.forEach((t,i)=>{
+  html += `
+   <p>
+    ${t.time} - ${t.action}
+    <button onclick="del(${i})">❌</button>
+   </p>
+  `;
+ });
+
+ document.getElementById("list").innerHTML = html;
+}
+
+// ➕ add time
+function add(){
+ if(!document.getElementById("time").value) return;
+
+ times.push({
+  time: document.getElementById("time").value,
+  action: document.getElementById("action").value
+ });
+
+ save();
+ render();
+}
+
+// ❌ delete time
+function del(i){
+ times.splice(i,1);
+ save();
+ render();
+}
+
+// 💾 save to server
+function save(){
+ fetch(API+"/times",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body: JSON.stringify(times)
+ })
+ .then(r=>r.json())
+ .then(d=>console.log("saved",d))
+ .catch(err=>console.log("SAVE ERROR:",err));
+}
+
+// 🔌 ON
+function on(){
+ fetch(API+"/on")
+ .catch(err=>console.log(err));
+}
+
+// 🔌 OFF
+function off(){
+ fetch(API+"/off")
+ .catch(err=>console.log(err));
+}
+
+// 🔁 auto refresh
+setInterval(load,3000);
+load();
+
+</script>
+
+</body>
+</html>
